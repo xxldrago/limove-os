@@ -46,25 +46,34 @@ export async function getAnnualForecast() {
   const goal = await prisma.financialGoal.findFirst({ where: { year } });
   const goalAmt = goal?.targetAmount ? Number(goal.targetAmount) : 0;
 
-  // Доход за текущий год
+  // Доходы и расходы за текущий год
   const startOfYear = new Date(year, 0, 1);
   const txns = await prisma.transaction.findMany({
-    where: { type: "INCOME", date: { gte: startOfYear } },
-    select: { amount: true, date: true },
+    where: { date: { gte: startOfYear, lte: new Date(year, 11, 31, 23, 59, 59, 999) } },
+    select: { type: true, amount: true },
   });
-  const incomeYTD = txns.reduce((a, t) => a + Number(t.amount), 0);
+  let incomeYTD = 0;
+  let expenseYTD = 0;
+  for (const t of txns) {
+    if (t.type === "INCOME") incomeYTD += Number(t.amount);
+    else expenseYTD += Number(t.amount);
+  }
+  // Цель считаем от чистых денег: доходы минус расходы.
+  const netYTD = incomeYTD - expenseYTD;
 
-  // Средний доход в месяц (учёт только прошедших месяцев года)
+  // Средняя чистая прибыль в месяц (учёт только прошедших месяцев года)
   const now = new Date();
   const monthsElapsed = Math.max(1, now.getMonth() + 1);
-  const avgMonthly = incomeYTD / monthsElapsed;
+  const avgMonthly = netYTD / monthsElapsed;
   const monthsLeft = 12 - (now.getMonth() + 1);
-  const forecast = incomeYTD + avgMonthly * monthsLeft;
+  const forecast = netYTD + avgMonthly * monthsLeft;
 
   return {
     year,
     goal: goalAmt,
     incomeYTD,
+    expenseYTD,
+    netYTD,
     forecast,
     monthsLeft,
     projectedMet: goalAmt > 0 && forecast >= goalAmt,
@@ -189,7 +198,8 @@ export async function buildMonthlyReportText(year: number, month: number): Promi
   const fc = await getAnnualForecast();
   if (fc.goal > 0) {
     lines.push("");
-    lines.push(`🎯 Цель года: ${fc.incomeYTD.toLocaleString("ru-RU")} ₽ из ${fc.goal.toLocaleString("ru-RU")} ₽`);
+    lines.push(`🎯 Цель года: ${fc.netYTD.toLocaleString("ru-RU")} ₽ чистыми из ${fc.goal.toLocaleString("ru-RU")} ₽`);
+    lines.push(`   Грязными: ${fc.incomeYTD.toLocaleString("ru-RU")} ₽ · Расходы: ${fc.expenseYTD.toLocaleString("ru-RU")} ₽`);
     lines.push(fc.projectedMet
       ? `   ✅ Прогноз достигнет цели (${Math.round(fc.forecast).toLocaleString("ru-RU")} ₽)`
       : `   ⚠️ Прогноз ниже цели: ${Math.round(fc.shortfall).toLocaleString("ru-RU")} ₽ не хватает`);

@@ -88,6 +88,8 @@ async function loadData() {
 
   const monthIncome = Number(monthIncomeAgg._sum.amount ?? 0);
   const monthExpenses = Number(monthExpenseAgg._sum.amount ?? 0);
+  // Чистые деньги: доходы минус расходы — основная цифра дашборда.
+  const monthNet = monthIncome - monthExpenses;
 
   return {
     session,
@@ -96,6 +98,7 @@ async function loadData() {
     transactions,
     monthIncome,
     monthExpenses,
+    monthNet,
     invoices,
     domainRecords,
     errorMonitors,
@@ -186,7 +189,6 @@ export default async function DashboardPage() {
     });
   }
 
-  const monthProfit = data.monthIncome - data.monthExpenses;
   const pendingBills = data.invoices.filter((i) => i.status === "PENDING");
   const pendingBillsTotal = pendingBills.reduce((s, i) => s + Number(i.amount), 0);
   const monthLabel = new Date().toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
@@ -201,7 +203,9 @@ export default async function DashboardPage() {
       <div className="page-head">
         <div className="page-head-main">
           <h1 className="page-title">Дашборд</h1>
-          <p className="page-sub">{monthLabel}</p>
+          <p className="page-sub">
+            {monthLabel} · заработано чистыми {formatMoney(data.monthNet)}
+          </p>
         </div>
         <DashboardActions projects={data.projects} />
       </div>
@@ -212,18 +216,19 @@ export default async function DashboardPage() {
           <FinancialGoalCard />
           <div className="grid-3--auto">
             <div className="card">
-              <div className="stat-label">Приход за месяц</div>
+              <div className="stat-label">Заработано грязными</div>
               <div className="stat-value stat-value--pos">+{formatMoney(data.monthIncome)}</div>
             </div>
             <div className="card">
-              <div className="stat-label">Расход за месяц</div>
+              <div className="stat-label">Расходы</div>
               <div className="stat-value stat-value--neg">−{formatMoney(data.monthExpenses)}</div>
             </div>
             <div className="card">
-              <div className="stat-label">Чистая прибыль</div>
-              <div className={`stat-value ${monthProfit >= 0 ? "stat-value--pos" : "stat-value--neg"}`}>
-                {monthProfit >= 0 ? "+" : "−"}{formatMoney(Math.abs(monthProfit))}
+              <div className="stat-label">Заработано чистыми</div>
+              <div className={`stat-value ${data.monthNet >= 0 ? "stat-value--pos" : "stat-value--neg"}`}>
+                {data.monthNet >= 0 ? "+" : "−"}{formatMoney(Math.abs(data.monthNet))}
               </div>
+              <div className="stat-sub">доходы минус расходы</div>
             </div>
           </div>
         </div>

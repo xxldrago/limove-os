@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
-// GET /api/finance/goal?year=YYYY — the goal for a year + earned/remaining totals
+// GET /api/finance/goal?year=YYYY — goal for a year + gross/net earned totals
 export async function GET(req: NextRequest) {
   const session = await getSession();
   if (!session?.user) {
@@ -14,29 +14,41 @@ export async function GET(req: NextRequest) {
     ? parseInt(searchParams.get("year") as string)
     : new Date().getFullYear();
 
-  const [goal, incomeAgg] = await Promise.all([
+  const period = {
+    gte: new Date(year, 0, 1),
+    lte: new Date(year, 11, 31, 23, 59, 59, 999),
+  };
+
+  const [goal, incomeAgg, expenseAgg] = await Promise.all([
     prisma.financialGoal.findUnique({ where: { year } }),
     prisma.transaction.aggregate({
       _sum: { amount: true },
-      where: {
-        type: "INCOME",
-        date: {
-          gte: new Date(year, 0, 1),
-          lte: new Date(year, 11, 31, 23, 59, 59, 999),
-        },
-      },
+      where: { type: "INCOME", date: period },
+    }),
+    prisma.transaction.aggregate({
+      _sum: { amount: true },
+      where: { type: "EXPENSE", date: period },
     }),
   ]);
 
   const targetAmount = goal ? Number(goal.targetAmount) : null;
-  const earned = Number(incomeAgg._sum.amount ?? 0);
+  const gross = Number(incomeAgg._sum.amount ?? 0);
+  const expenses = Number(expenseAgg._sum.amount ?? 0);
+  // Цель считаем от «чистых» денег: доходы минус расходы.
+  const net = gross - expenses;
 
   return NextResponse.json({
     year,
     targetAmount,
-    earned,
-    remaining: targetAmount != null ? Math.max(0, targetAmount - earned) : null,
-    progress: targetAmount && targetAmount > 0 ? Math.min(100, (earned / targetAmount) * 100) : 0,
+    gross,
+    expenses,
+    net,
+    earned: net, // обратная совместимость: «заработано» = чистые деньги
+    remaining: targetAmount != null ? Math.max(0, targetAmount - net) : null,
+    progress:
+      targetAmount && targetAmount > 0
+        ? Math.max(0, Math.min(100, (net / targetAmount) * 100))
+        : 0,
     set: !!goal,
   });
 }

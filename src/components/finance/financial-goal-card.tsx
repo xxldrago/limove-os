@@ -16,6 +16,9 @@ import { Target, Pencil } from "lucide-react";
 interface GoalData {
   year: number;
   targetAmount: number | null;
+  gross: number;
+  expenses: number;
+  net: number;
   earned: number;
   remaining: number | null;
   progress: number;
@@ -65,14 +68,14 @@ export function FinancialGoalCard() {
   }, []);
 
   // Default suggestion for the target when no goal is set for the selected year:
-  // use last year's earned income if available, otherwise leave a helpful placeholder.
+  // use last year's net profit (income minus expenses) if available.
   const suggestTarget = async (year: number) => {
     try {
       const res = await fetch(`/api/finance/goal?year=${year - 1}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.earned && data.earned > 0) {
-          setTargetInput(String(Math.round(data.earned)));
+        if (data.net && data.net > 0) {
+          setTargetInput(String(Math.round(data.net)));
           return;
         }
       }
@@ -144,8 +147,18 @@ export function FinancialGoalCard() {
               <b className="num">{goal.targetAmount != null ? formatMoney(goal.targetAmount) : "—"}</b>
             </div>
             <div className="partner-row">
-              <span>Заработано</span>
-              <b className="num text-pos">{formatMoney(goal.earned)}</b>
+              <span>Заработано грязными</span>
+              <b className="num">{formatMoney(goal.gross)}</b>
+            </div>
+            <div className="partner-row">
+              <span>Расходы</span>
+              <b className="num text-neg">−{formatMoney(goal.expenses)}</b>
+            </div>
+            <div className="partner-row">
+              <span>Заработано чистыми</span>
+              <b className={`num ${goal.net >= 0 ? "text-pos" : "text-neg"}`}>
+                {formatMoney(goal.net)}
+              </b>
             </div>
             <div className="partner-row">
               <span>Осталось</span>

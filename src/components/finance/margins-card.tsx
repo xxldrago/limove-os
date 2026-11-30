@@ -18,6 +18,8 @@ interface ForecastData {
   year: number;
   goal: number;
   incomeYTD: number;
+  expenseYTD: number;
+  netYTD: number;
   forecast: number;
   monthsLeft: number;
   projectedMet: boolean;
@@ -62,8 +64,16 @@ export function ForecastCard() {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
         <div className="partner-row">
-          <span>Заработано</span>
+          <span>Заработано грязными</span>
           <b>{fmt(forecast.incomeYTD)} ₽</b>
+        </div>
+        <div className="partner-row">
+          <span>Расходы</span>
+          <b className="text-neg">−{fmt(forecast.expenseYTD)} ₽</b>
+        </div>
+        <div className="partner-row">
+          <span>Заработано чистыми</span>
+          <b className={forecast.netYTD >= 0 ? "text-pos" : "text-neg"}>{fmt(forecast.netYTD)} ₽</b>
         </div>
         <div className="partner-row">
           <span>Прогноз к концу года</span>
