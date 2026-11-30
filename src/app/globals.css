@@ -82,6 +82,7 @@
 
   * {
     border-color: var(--border-default);
+    box-sizing: border-box;
   }
 
   html {
@@ -1527,11 +1528,13 @@
 }
 .tpl-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
 .tpl-actions > * {
-  flex: 1 1 auto;
+  flex: 1 1 130px;
+  min-width: 0;
 }
 .btn-icon--xs {
   width: 24px;
@@ -1737,6 +1740,9 @@
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.filter-grid > * {
+  min-width: 0;
 }
 .row-clickable {
   cursor: pointer;
