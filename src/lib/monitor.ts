@@ -70,6 +70,7 @@ export async function checkSite(site: SiteCheckInput) {
 
   const latencyMs = Date.now() - start;
   const now = new Date();
+  const isError = !ok;
 
   // Aтомарная смена статуса через updateMany: только один вызов
   // из конкурентных получит count=1 — остальные count=0 и не дублируют уведомление.
@@ -153,7 +154,7 @@ export async function checkSite(site: SiteCheckInput) {
   // Prune: keep last 1000 checks per site
   await pruneChecks(site.id);
 
-  return { statusCode, latencyMs, isError, downSince, ok, errorMsg };
+  return { statusCode, latencyMs, isError, downSince: finalDownSince, ok, errorMsg };
 }
 
 async function pruneChecks(siteId: number) {
